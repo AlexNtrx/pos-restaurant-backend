@@ -1,8 +1,6 @@
 const { after, before, test } = require("node:test");
 const assert = require("node:assert/strict");
 const http = require("node:http");
-const fs = require("node:fs/promises");
-const path = require("node:path");
 const {
   prisma,
   createTestFixture,
@@ -19,7 +17,12 @@ const {
 
 const boundary = "pos-upload-test-boundary";
 const { png } = require("./image-fixture");
-const { removeImageArtifacts } = require("../lib/image-variants");
+const {
+  removeBlobImage,
+  variantUrl,
+  isBlobImageUrl,
+} = require("../lib/blob-images");
+const { files, getBytes } = require("./fake-blob");
 const sharp = require("sharp");
 const routes = ["/food/upload", "/organization/upload"];
 const savedFiles = [];
@@ -76,11 +79,7 @@ before(async () => {
 });
 after(async () => {
   await stopApiServer(server);
-  await Promise.all(
-    savedFiles.map((file) =>
-      removeImageArtifacts(path.resolve("uploads"), file),
-    ),
-  );
+  await Promise.all(savedFiles.map(removeBlobImage));
   await cleanupTestFixture(fixture);
   await prisma.$disconnect();
   await require("../lib/prisma").$disconnect();
@@ -105,7 +104,7 @@ test("upload authorization responds before reading an unfinished or malformed mu
   }
 });
 
-test("both upload routes preserve UUID storage and the inclusive 5 MiB file boundary", async () => {
+test("both upload routes publish Blob images at the inclusive 5 MiB boundary", async () => {
   const largestImage = Buffer.alloc(MAX_UPLOAD_BYTES);
   png.copy(largestImage);
   for (const route of routes) {
@@ -117,31 +116,13 @@ test("both upload routes preserve UUID storage and the inclusive 5 MiB file boun
       });
       assert.equal(response.status, 201, response.text);
       const { fileName } = JSON.parse(response.text);
-      assert.match(fileName, /^(logo_)?[0-9a-f-]+\.png$/);
+      assert.ok(isBlobImageUrl(fileName));
+      assert.equal(fileName.includes("/logo_"), route === routes[1]);
       savedFiles.push(fileName);
-      const imageUrl =
-        apiBaseUrl.replace(/\/api$/, "") + `/uploads/variants/card/${fileName}`;
-      const image = await fetch(imageUrl);
-      const derivativeBytes = Buffer.from(await image.arrayBuffer());
-      assert.equal(image.status, 200);
-      assert.equal(image.headers.get("content-type"), "image/webp");
-      assert.match(image.headers.get("cache-control"), /max-age=86400/);
+      const derivativeBytes = getBytes(variantUrl(fileName, "card"));
+      assert.ok(derivativeBytes);
       assert.equal((await sharp(derivativeBytes).metadata()).width, 2);
-      assert.equal(
-        (
-          await fetch(imageUrl, {
-            headers: { "If-None-Match": image.headers.get("etag") },
-            // EN: Request revalidation explicitly; Undici's default conditional request adds no-cache, which forces a fresh 200 response.
-            // FI: Pyydä uudelleenvalidointia erikseen; Undicin oletusarvoinen ehdollinen pyyntö lisää no-cache-arvon, joka pakottaa uuden 200-vastauksen.
-            cache: "no-cache",
-          })
-        ).status,
-        304,
-      );
-      assert.deepEqual(
-        await fs.readFile(path.resolve("uploads", fileName)),
-        bytes,
-      );
+      assert.deepEqual(getBytes(fileName), bytes);
     }
   }
 });
@@ -199,19 +180,14 @@ test("replacing the primary image preserves a file still used by the detail imag
       }),
     });
   assert.equal((await update(primary)).status, 200);
-  assert.deepEqual(await fs.readFile(path.resolve("uploads", primary)), png);
+  assert.deepEqual(getBytes(primary), png);
   assert.equal((await update("")).status, 200);
-  await assert.rejects(fs.access(path.resolve("uploads", primary)), {
-    code: "ENOENT",
-  });
-  assert.deepEqual(
-    await fs.readFile(path.resolve("uploads", replacement)),
-    png,
-  );
+  assert.equal(getBytes(primary), undefined);
+  assert.deepEqual(getBytes(replacement), png);
 });
 
-test("oversized, multiple, unexpected, spoofed and truncated uploads never write files", async () => {
-  const beforeFiles = (await fs.readdir("uploads")).sort();
+test("oversized, multiple, unexpected, spoofed and truncated uploads never write Blobs", async () => {
+  const beforeCount = files.size;
   const oversized = Buffer.alloc(MAX_UPLOAD_BYTES + 1);
   png.copy(oversized);
   const cases = [
@@ -255,7 +231,7 @@ test("oversized, multiple, unexpected, spoofed and truncated uploads never write
       assert.equal(response.status, expected, response.text);
       assert.equal(typeof JSON.parse(response.text).error, "string");
     }
-  assert.deepEqual((await fs.readdir("uploads")).sort(), beforeFiles);
+  assert.equal(files.size, beforeCount);
 });
 
 test("bounded concurrent uploads release every slot after client disconnect", async () => {

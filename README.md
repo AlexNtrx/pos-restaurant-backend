@@ -147,6 +147,6 @@ Aiempi `user`-rooli ei ole enää hyväksytty kassaoikeus. Kassalla ei ole keitt
 - Tilausten päivitys kyselyillä, ei realtime-yhteydellä.
 - Ei verkkomaksuja, toimituksia, varastonhallintaa, pöytävarauksia tai kanta-asiakasohjelmaa.
 
-Lähdekoodijulkaisu ei yksin vahvista tuotantovalmiutta. Tuotantotarkistukset ja pilotin hyväksyntä ovat kesken; refaktorointierälle ei tehty uutta selain-E2E-tarkistusta. Ennen käyttöönottoa tarkista migraatiot, CORS, pysyvä uploads-tallennus ja API-yhteydet.
+Lähdekoodijulkaisu ei yksin vahvista tuotantovalmiutta. Tuotantotarkistukset ja pilotin hyväksyntä ovat kesken; refaktorointierälle ei tehty uutta selain-E2E-tarkistusta. Ennen käyttöönottoa tarkista migraatiot, CORS, Vercel Blob -yhteys ja API-yhteydet.
 
 Yhteensopiva pari: [Backend v2.0.1](https://github.com/AlexNtrx/pos-restaurant-backend/releases/tag/v2.0.1) · [Frontend v2.0.1](https://github.com/AlexNtrx/pos-restaurant-nextjs/releases/tag/v2.0.1).

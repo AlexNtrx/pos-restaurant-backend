@@ -1,11 +1,10 @@
 const { after, before, test } = require("node:test");
 const assert = require("node:assert/strict");
 const { once } = require("node:events");
-const path = require("node:path");
 const jwt = require("jsonwebtoken");
 const { PrismaClient } = require("@prisma/client");
 const { png } = require("./image-fixture");
-const { removeImageArtifacts } = require("../lib/image-variants");
+const { removeBlobImage } = require("../lib/blob-images");
 const {
   beginOrganizationFixture,
   restoreOrganizationFixture,
@@ -44,11 +43,7 @@ before(async () => {
   );
 });
 after(async () => {
-  await Promise.all(
-    uploadedFiles.map((fileName) =>
-      removeImageArtifacts(path.resolve("uploads"), fileName),
-    ),
-  );
+  await Promise.all(uploadedFiles.map(removeBlobImage));
   if (apiServer?.listening)
     await new Promise((resolve, reject) =>
       apiServer.close((error) => (error ? reject(error) : resolve())),
@@ -122,7 +117,10 @@ test("logo upload requires one signed image and does not mutate organization bef
   });
   const upload = await uploadResponse.json();
   assert.equal(uploadResponse.status, 201);
-  assert.match(upload.fileName, /^logo_[0-9a-f-]+\.png$/);
+  assert.match(
+    upload.fileName,
+    /^https:\/\/[^/]+\.public\.blob\.vercel-storage\.com\/images\/logo_[0-9a-f-]+\.png$/,
+  );
   uploadedFiles.push(upload.fileName);
   assert.equal(
     (await prisma.organization.findUnique({ where: { id: organization.id } }))
