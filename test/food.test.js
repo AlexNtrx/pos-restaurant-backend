@@ -2,12 +2,11 @@ const { after, before, test } = require("node:test");
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
 const { once } = require("node:events");
-const path = require("node:path");
 const jwt = require("jsonwebtoken");
 const { PrismaClient } = require("@prisma/client");
 const { createTestFixture, cleanupTestFixture } = require("./helpers");
 const { png } = require("./image-fixture");
-const { removeImageArtifacts } = require("../lib/image-variants");
+const { removeBlobImage } = require("../lib/blob-images");
 
 const prisma = new PrismaClient();
 let apiBaseUrl;
@@ -47,11 +46,7 @@ before(async () => {
 after(async () => {
   if (foodIds.length)
     await prisma.food.deleteMany({ where: { id: { in: foodIds } } });
-  await Promise.all(
-    uploadedFiles.map((fileName) =>
-      removeImageArtifacts(path.resolve("uploads"), fileName),
-    ),
-  );
+  await Promise.all(uploadedFiles.map(removeBlobImage));
   if (apiServer?.listening)
     await new Promise((resolve, reject) =>
       apiServer.close((error) => (error ? reject(error) : resolve())),
@@ -214,6 +209,9 @@ test("image upload requires one supported image", async () => {
   });
   const upload = await uploadResponse.json();
   assert.equal(uploadResponse.status, 201);
-  assert.match(upload.fileName, /^[0-9a-f-]+\.png$/);
+  assert.match(
+    upload.fileName,
+    /^https:\/\/[^/]+\.public\.blob\.vercel-storage\.com\/images\/[0-9a-f-]+\.png$/,
+  );
   uploadedFiles.push(upload.fileName);
 });

@@ -6,11 +6,8 @@ const {
   parseFoodPageQuery,
   readFoodPage,
 } = require("../lib/food-page-service");
-const path = require("node:path");
 const { storeImage, validateImageFile } = require("../lib/image-upload");
 const { ImageProcessingError } = require("../lib/image-variants");
-
-const uploadDirectory = path.resolve("uploads");
 
 // Coordinates send known error behavior for this module.
 const sendKnownError = (res, error) => {
@@ -32,7 +29,7 @@ module.exports = {
     if (validated.error)
       return res.status(400).send({ error: validated.error });
     try {
-      const fileName = await storeImage(uploadedFile, { uploadDirectory });
+      const fileName = await storeImage(uploadedFile);
       return res.status(201).send({ message: "success", fileName });
     } catch (error) {
       if (error instanceof ImageProcessingError) {

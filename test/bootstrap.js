@@ -1,6 +1,7 @@
 const { activateTestDatabase } = require("./database-env");
 
 activateTestDatabase();
+require("./fake-blob");
 
 // EN: Test credentials are synthetic and never inherited from development or production.
 // FI: Testitunnukset ovat keinotekoisia, eikä niitä peritä kehityksestä tai tuotannosta.

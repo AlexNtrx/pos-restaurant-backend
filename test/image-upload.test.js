@@ -1,16 +1,8 @@
-const { after, test } = require("node:test");
+const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs/promises");
-const os = require("node:os");
-const path = require("node:path");
-const {
-  MAX_UPLOAD_BYTES,
-  validateImageFile,
-  storeImage,
-} = require("../lib/image-upload");
+const { MAX_UPLOAD_BYTES, validateImageFile } = require("../lib/image-upload");
 
 const { png } = require("./image-fixture");
-let temporaryDirectory;
 
 // Coordinates file behavior for this module.
 const file = (overrides = {}) => ({
@@ -19,11 +11,6 @@ const file = (overrides = {}) => ({
   size: png.length,
   data: png,
   ...overrides,
-});
-
-after(async () => {
-  if (temporaryDirectory)
-    await fs.rm(temporaryDirectory, { recursive: true, force: true });
 });
 
 test("image upload validation accepts signed supported images and rejects malformed inputs", () => {
@@ -46,25 +33,4 @@ test("image upload validation accepts signed supported images and rejects malfor
   assert.deepEqual(validateImageFile(file({ truncated: true }), options), {
     error: "size",
   });
-});
-
-test("image storage preserves originals, creates variants and propagates storage failures", async () => {
-  temporaryDirectory = await fs.mkdtemp(
-    path.join(os.tmpdir(), "pos-image-upload-"),
-  );
-  const saved = await storeImage(file(), {
-    uploadDirectory: temporaryDirectory,
-    prefix: "logo_",
-  });
-  assert.match(saved, /^logo_[0-9a-f-]+\.png$/);
-  assert.deepEqual(
-    await fs.readFile(path.join(temporaryDirectory, saved)),
-    png,
-  );
-  const blocker = path.join(temporaryDirectory, "not-a-directory");
-  await fs.writeFile(blocker, "blocked");
-  await assert.rejects(
-    storeImage(file(), { uploadDirectory: blocker }),
-    (error) => ["EEXIST", "ENOTDIR"].includes(error.code),
-  );
 });

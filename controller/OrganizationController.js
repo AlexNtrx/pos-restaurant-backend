@@ -1,11 +1,8 @@
 const writes = require("../lib/organization-write-service");
 const { CatalogWriteError } = require("../lib/catalog-write-error");
 const prisma = require("../lib/prisma");
-const path = require("node:path");
 const { storeImage, validateImageFile } = require("../lib/image-upload");
 const { ImageProcessingError } = require("../lib/image-variants");
-
-const uploadDirectory = path.resolve("uploads");
 
 module.exports = {
   // Creates  with the current contract.
@@ -63,7 +60,6 @@ module.exports = {
       return res.status(400).send({ error: validated.error });
     try {
       const fileName = await storeImage(file, {
-        uploadDirectory,
         prefix: "logo_",
       });
       return res.status(201).send({ message: "success", fileName });
